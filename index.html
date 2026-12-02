@@ -1756,10 +1756,6 @@
                 container.appendChild(wrapper);
             }
 
-            const quizContainer = document.getElementById('quizContainer');
-            quizContainer.addEventListener('mouseup', () => setTimeout(handleTextSelection, 10));
-            quizContainer.addEventListener('touchend', () => setTimeout(handleTextSelection, 100));
-
             if (typeof window.jumpToQuestion === 'number' && window.jumpToQuestion >= 0) {
                 setTimeout(() => {
                     const carousel = document.querySelector('.question-carousel');
@@ -1771,16 +1767,32 @@
             }
         }
 
-        function handleTextSelection(e) {
+        let selectionTimer;
+        document.addEventListener('selectionchange', () => {
+            clearTimeout(selectionTimer);
+            selectionTimer = setTimeout(handleTextSelection, 250);
+        });
+
+        function handleTextSelection() {
             const selection = window.getSelection();
             const text = selection.toString().trim();
             const tooltip = document.getElementById('dictTooltip');
 
-            if (text && /^[a-zA-Z\s'-]+$/.test(text)) {
+            // 確認選取範圍在測驗區內，且為英文單字
+            const quizContainer = document.getElementById('quizContainer');
+            const isInsideQuiz = selection.anchorNode && quizContainer.contains(selection.anchorNode);
+
+            if (isInsideQuiz && text && /^[a-zA-Z\s'-]+$/.test(text)) {
                 const range = selection.getRangeAt(0).getBoundingClientRect();
                 document.getElementById('dictWord').innerText = text;
-                tooltip.style.left = `${range.left + (range.width / 2)}px`;
-                tooltip.style.top = `${range.top + window.scrollY - 10}px`;
+
+                // 避免氣泡超出手機左右邊界
+                const leftPos = Math.min(Math.max(range.left + (range.width / 2), 90), window.innerWidth - 90);
+                tooltip.style.left = `${leftPos}px`;
+
+                // 顯示在單字「下方」，避開手機原生的複製/翻譯選單
+                tooltip.style.top = `${range.bottom + window.scrollY + 12}px`;
+                tooltip.style.transform = 'translateX(-50%)';
                 tooltip.classList.add('show');
             } else {
                 tooltip.classList.remove('show');
